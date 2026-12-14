@@ -2,7 +2,7 @@
   "entities": {
     "Clinic": {
       "title": "Veterinary Clinic",
-      "description": "Registered or pending veterinary clinic in El Salvador authorized to issue and renew pet DUIs.",
+      "description": "Registered, pending, suspended, or archived veterinary clinic in El Salvador authorized to issue and renew pet DUIs.",
       "type": "object",
       "properties": {
         "uid": {
@@ -41,7 +41,16 @@
         },
         "status": {
           "type": "string",
-          "enum": ["pendiente", "aprobada", "suspendida"]
+          "enum": ["pendiente", "aprobada", "suspendida", "archivada"]
+        },
+        "archiveReason": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "archivedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
         },
         "claimedFromId": {
           "type": "string",
@@ -71,7 +80,7 @@
     },
     "DuiRecord": {
       "title": "Pet DUI Record",
-      "description": "Annual Salvadoran Pet DUI record supporting digital interactive or physical printed modalities.",
+      "description": "Annual Salvadoran Pet DUI record supporting digital interactive or physical printed modalities, archiving, and memorial tracking.",
       "type": "object",
       "properties": {
         "duiNumber": {
@@ -180,6 +189,37 @@
         },
         "healthRecordsCount": {
           "type": "number"
+        },
+        "recordStatus": {
+          "type": "string",
+          "enum": ["activo", "archivado", "fallecido"]
+        },
+        "archiveReason": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "archivedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "deceasedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "condolenceMessage": {
+          "type": "string",
+          "maxLength": 420
+        },
+        "condolenceSentAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
         },
         "createdAt": {
           "type": "string",
@@ -325,7 +365,11 @@
         },
         "status": {
           "type": "string",
-          "enum": ["pendiente", "en_impresion", "entregado"]
+          "enum": ["pendiente", "en_impresion", "entregado", "archivado"]
+        },
+        "archiveReason": {
+          "type": "string",
+          "maxLength": 160
         },
         "notes": {
           "type": "string",
@@ -364,7 +408,7 @@
     },
     "/duiRecords/{duiId}": {
       "schema": { "$ref": "#/entities/DuiRecord" },
-      "description": "Annual pet DUI records (Digital or Printed) with strict owner, clinic, and Super Admin RBAC."
+      "description": "Annual pet DUI records (Digital or Printed) with strict owner, clinic, and Super Admin RBAC, archiving, and memorial support."
     },
     "/duiRecords/{duiId}/healthLogs/{logId}": {
       "schema": { "$ref": "#/entities/HealthLog" },
@@ -372,7 +416,7 @@
     },
     "/printOrders/{orderId}": {
       "schema": { "$ref": "#/entities/PrintOrder" },
-      "description": "Physical printed DUI PVC orders with terminal state protection."
+      "description": "Physical printed DUI PVC orders with terminal state protection and archiving."
     }
   }
 }

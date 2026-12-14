@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Archive,
+  ArchiveRestore,
   Building2,
   CheckCircle2,
   Clock,
   ExternalLink,
+  Heart,
   Loader2,
   LogIn,
   Plus,
@@ -13,17 +16,22 @@ import {
   ShieldAlert,
   Stethoscope,
   Syringe,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { COMMON_ANTIPULGAS, COMMON_VACCINES, EL_SALVADOR_DEPARTMENTS } from '../data/elSalvador';
 import {
   addClinicalHealthLog,
+  archiveDuiRecordFirestore,
   clinicIssueDuiRecord,
   createPrintOrder,
+  deleteDuiRecordFirestore,
+  deletePrintOrderFirestore,
   listClinicDuis,
   listClinicPrintOrders,
   lookupDuiByNumber,
   renewDuiAnnualFirestore,
+  restoreDuiRecordFirestore,
   submitClinicApplication,
   updatePrintOrderStatus,
 } from '../services/firestoreService';
@@ -32,6 +40,7 @@ import {
   FirestoreDuiRecord,
   HealthFrequency,
   HealthRecordCategory,
+  PetProfile,
   PrintOrderRecord,
   PrintOrderStatus,
   Sex,
@@ -45,10 +54,15 @@ import {
   isValidSalvadorPhone,
   toIsoDateString,
 } from '../utils/petLogic';
+import { MemorialCondolencePanel } from './MemorialCondolencePanel';
 
-type VetSubTab = 'pacientes' | 'emitir' | 'impresiones';
+type VetSubTab = 'pacientes' | 'emitir' | 'impresiones' | 'memorial';
 
-export const VetAdminView: React.FC = () => {
+interface VetAdminViewProps {
+  localPets: PetProfile[];
+}
+
+export const VetAdminView: React.FC<VetAdminViewProps> = ({ localPets }) => {
   const {
     user,
     authReady,
@@ -65,6 +79,8 @@ export const VetAdminView: React.FC = () => {
   } = useAuth();
 
   const [subTab, setSubTab] = useState<VetSubTab>('pacientes');
+  const [memorialPreselectDui, setMemorialPreselectDui] = useState<string | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [patients, setPatients] = useState<FirestoreDuiRecord[]>([]);
   const [orders, setOrders] = useState<PrintOrderRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -299,6 +315,52 @@ export const VetAdminView: React.FC = () => {
       await loadPortalData();
     } catch {
       setFeedback('No se pudo actualizar la orden de impresión.');
+    }
+  };
+
+  const handleArchivePatient = async (record: FirestoreDuiRecord) => {
+    setFeedback(null);
+    try {
+      await archiveDuiRecordFirestore(record.id, 'No renovó vigencia anual');
+      setFeedback(`Expediente de ${record.name} (${record.duiNumber}) archivado por no renovación.`);
+      await loadPortalData();
+    } catch {
+      setFeedback('No se pudo archivar el expediente.');
+    }
+  };
+
+  const handleRestorePatient = async (record: FirestoreDuiRecord) => {
+    setFeedback(null);
+    try {
+      await restoreDuiRecordFirestore(record.id);
+      setFeedback(`Expediente de ${record.name} restaurado a activos.`);
+      await loadPortalData();
+    } catch {
+      setFeedback('No se pudo restaurar el expediente.');
+    }
+  };
+
+  const handleDeletePatient = async (record: FirestoreDuiRecord) => {
+    setFeedback(null);
+    try {
+      await deleteDuiRecordFirestore(record.id);
+      setConfirmDeleteKey(null);
+      setFeedback(`DUI ${record.duiNumber} eliminado permanentemente.`);
+      await loadPortalData();
+    } catch {
+      setFeedback('Solo el Super Administrador puede eliminar registros permanentemente.');
+    }
+  };
+
+  const handleDeleteOrder = async (order: PrintOrderRecord) => {
+    setFeedback(null);
+    try {
+      await deletePrintOrderFirestore(order.id);
+      setConfirmDeleteKey(null);
+      setFeedback('Orden de impresión eliminada.');
+      await loadPortalData();
+    } catch {
+      setFeedback('Solo el Super Administrador puede eliminar órdenes de impresión.');
     }
   };
 
@@ -568,19 +630,20 @@ export const VetAdminView: React.FC = () => {
       )}
 
       {/* Sub-navigation Tabs */}
-      <div className="inline-flex items-center gap-1 rounded-xl bg-slate-200/70 p-1">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-200/70 p-1 w-fit">
         {(
           [
             { id: 'pacientes', label: `Pacientes (${patients.length})` },
             { id: 'emitir', label: 'Emitir DUI Anual' },
             { id: 'impresiones', label: `Impresos (${orders.length})` },
+            { id: 'memorial', label: 'Fallecimientos y Condolencias' },
           ] as const
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setSubTab(tab.id)}
-            className={`min-h-[40px] rounded-lg px-4 text-xs font-semibold transition whitespace-nowrap ${
+            className={`min-h-[40px] rounded-lg px-3.5 text-xs font-semibold transition whitespace-nowrap ${
               subTab === tab.id
                 ? 'bg-white text-[#1E3A8A] shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -716,7 +779,7 @@ export const VetAdminView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void handleRenewPatient(p)}
-                        className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                        className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                       >
                         <RefreshCw className="h-3.5 w-3.5 text-[#1E3A8A]" />
                         <span>Renovar +1 año</span>
@@ -724,11 +787,74 @@ export const VetAdminView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setVaccineTarget(p)}
-                        className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1E3A8A] hover:bg-[#DBEAFE]"
+                        className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1E3A8A] hover:bg-[#DBEAFE]"
                       >
                         <Syringe className="h-3.5 w-3.5" />
-                        <span>Aplicar vacuna</span>
+                        <span>Vacuna</span>
                       </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {p.recordStatus === 'archivado' ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleRestorePatient(p)}
+                          className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          <ArchiveRestore className="h-3.5 w-3.5" />
+                          <span>Restaurar</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleArchivePatient(p)}
+                          className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          <Archive className="h-3.5 w-3.5" />
+                          <span>Archivar (no renovó)</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMemorialPreselectDui(p.duiNumber);
+                          setSubTab('memorial');
+                        }}
+                        className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                      >
+                        <Heart className="h-3.5 w-3.5" />
+                        <span>Fallecimiento</span>
+                      </button>
+
+                      {isSuperAdmin &&
+                        (confirmDeleteKey === `vet-dui:${p.id}` ? (
+                          <div className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeletePatient(p)}
+                              className="text-[11px] font-bold text-red-700 hover:underline"
+                            >
+                              Confirmar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(null)}
+                              className="text-[11px] font-semibold text-slate-600 hover:underline"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(`vet-dui:${p.id}`)}
+                            className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Eliminar</span>
+                          </button>
+                        ))}
                     </div>
                   </article>
                 );
@@ -1020,11 +1146,61 @@ export const VetAdminView: React.FC = () => {
                       <span>Entregado</span>
                     </button>
                   )}
+                  {order.status !== 'entregado' && order.status !== 'archivado' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleAdvanceOrder(order, 'archivado')}
+                      className="min-h-[38px] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      <span>Archivar</span>
+                    </button>
+                  )}
+                  {isSuperAdmin &&
+                    (confirmDeleteKey === `vet-order:${order.id}` ? (
+                      <div className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteOrder(order)}
+                          className="text-xs font-bold text-red-700 hover:underline"
+                        >
+                          Confirmar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(null)}
+                          className="text-xs font-semibold text-slate-600 hover:underline"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteKey(`vet-order:${order.id}`)}
+                        className="min-h-[38px] inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Eliminar</span>
+                      </button>
+                    ))}
                 </div>
               </div>
             ))
           )}
         </div>
+      )}
+
+      {/* Tab 4: Clinic Memorial & Condolences */}
+      {subTab === 'memorial' && (
+        <MemorialCondolencePanel
+          duis={patients}
+          localPets={localPets}
+          defaultSenderName={activeClinicName}
+          initialSelectedDuiId={memorialPreselectDui}
+          canDelete={isSuperAdmin}
+          onRecordsChanged={loadPortalData}
+        />
       )}
 
       {/* Clinical Vaccine Modal */}

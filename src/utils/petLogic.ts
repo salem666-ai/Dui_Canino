@@ -383,3 +383,62 @@ export function summarizeHealthRecords(pet: PetProfile, referenceDate: Date = ne
   }
   return { total: pet.healthRecords.length, alDia, proximo, vencido };
 }
+
+export interface CondolenceTemplate {
+  id: string;
+  title: string;
+  buildText: (petName: string, ownerName: string) => string;
+}
+
+export const CONDOLENCE_TEMPLATES: CondolenceTemplate[] = [
+  {
+    id: 'calido',
+    title: 'Mensaje cálido y cercano',
+    buildText: (petName, ownerName) =>
+      `Estimado/a ${ownerName}, lamentamos profundamente la partida de ${petName}. Su huella de amor, alegría y lealtad vivirá por siempre en sus corazones. Gracias por haberle brindado un hogar tan lleno de cariño.`,
+  },
+  {
+    id: 'arcoiris',
+    title: 'Puente del Arcoíris',
+    buildText: (petName, ownerName) =>
+      `Querida familia de ${petName} (${ownerName}), hoy una estrella más brilla en el cielo. Que el recuerdo de cada momento compartido con ${petName} les abrace y les dé paz en este momento tan difícil.`,
+  },
+  {
+    id: 'veterinaria',
+    title: 'Homenaje profesional veterinario',
+    buildText: (petName, ownerName) =>
+      `Apreciado/a ${ownerName}, enviamos nuestras más sinceras condolencias por el fallecimiento de ${petName}. Fue un honor acompañarle y cuidar de su salud. Les acompañamos con mucho respeto y cariño.`,
+  },
+];
+
+export function buildDefaultCondolenceMessage(petName: string, ownerName: string): string {
+  return CONDOLENCE_TEMPLATES[0].buildText(petName || 'tu mascota', ownerName || 'familia');
+}
+
+/**
+ * Builds a compassionate WhatsApp message link with condolence words and the digital memorial card URL.
+ */
+export function buildCondolenceWhatsAppUrl(params: {
+  ownerName: string;
+  ownerWhatsapp: string;
+  petName: string;
+  duiNumber: string;
+  condolenceMessage: string;
+  cardUrl: string;
+  senderName: string;
+}): string {
+  const cleanDigits = normalizeSalvadorPhone(params.ownerWhatsapp);
+  const text = [
+    `🕊️ *En memoria de ${params.petName}* (${params.duiNumber})`,
+    '',
+    params.condolenceMessage.trim(),
+    '',
+    `Con mucho cariño te compartimos esta tarjeta digital de condolencias en homenaje a ${params.petName}:`,
+    params.cardUrl,
+    '',
+    `Con aprecio,`,
+    params.senderName.trim() || 'Familia HuellaCare El Salvador',
+  ].join('\n');
+
+  return `https://wa.me/503${cleanDigits}?text=${encodeURIComponent(text)}`;
+}

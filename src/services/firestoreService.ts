@@ -55,6 +55,13 @@ export async function syncOwnerPetToFirestore(pet: PetProfile): Promise<void> {
       ? pet.expiresAt
       : calculateAnnualExpiration(issuedAt);
 
+    const safePhotoUrl =
+      pet.photoDataUrl &&
+      !pet.photoDataUrl.startsWith('data:') &&
+      pet.photoDataUrl.length <= 500
+        ? pet.photoDataUrl
+        : '';
+
     if (!existingSnap.exists()) {
       await setDoc(ref, {
         duiNumber: pet.duiNumber,
@@ -83,6 +90,8 @@ export async function syncOwnerPetToFirestore(pet: PetProfile): Promise<void> {
         issuedByClinicId: '',
         issuedByClinicName: 'Registro Directo HuellaCare',
         healthRecordsCount: Math.min(200, pet.healthRecords.length),
+        recordStatus: pet.recordStatus ?? 'activo',
+        photoUrl: safePhotoUrl,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -109,6 +118,7 @@ export async function syncOwnerPetToFirestore(pet: PetProfile): Promise<void> {
         issuedAt,
         expiresAt,
         healthRecordsCount: Math.min(200, pet.healthRecords.length),
+        photoUrl: safePhotoUrl,
         updatedAt: serverTimestamp(),
       });
     }
@@ -182,14 +192,27 @@ export async function adminCreateClinic(input: {
 
 export async function adminUpdateClinicStatus(
   clinicId: string,
-  status: ClinicStatus
+  status: ClinicStatus,
+  archiveReason?: string
 ): Promise<void> {
   const path = `clinics/${clinicId}`;
+  const todayIso = toIsoDateString(new Date(), false);
   try {
-    await updateDoc(doc(db, 'clinics', clinicId), {
+    const payload: Record<string, unknown> = {
       status,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (status === 'archivada') {
+      payload.archiveReason = clamp(
+        archiveReason || 'No renovó membresía anual',
+        160
+      );
+      payload.archivedAt = todayIso;
+    } else {
+      payload.archiveReason = '';
+      payload.archivedAt = '';
+    }
+    await updateDoc(doc(db, 'clinics', clinicId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -464,14 +487,124 @@ export async function listClinicPrintOrders(clinicUid: string): Promise<PrintOrd
 
 export async function updatePrintOrderStatus(
   orderId: string,
-  status: PrintOrderStatus
+  status: PrintOrderStatus,
+  archiveReason?: string
 ): Promise<void> {
   const path = `printOrders/${orderId}`;
   try {
-    await updateDoc(doc(db, 'printOrders', orderId), {
+    const payload: Record<string, unknown> = {
       status,
       updatedAt: serverTimestamp(),
+    };
+    if (status === 'archivado') {
+      payload.archiveReason = clamp(archiveReason || 'No renovó vigencia anual', 160);
+    } else if (archiveReason !== undefined) {
+      payload.archiveReason = clamp(archiveReason, 160);
+    }
+    await updateDoc(doc(db, 'printOrders', orderId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deletePrintOrderFirestore(orderId: string): Promise<void> {
+  const path = `printOrders/${orderId}`;
+  try {
+    await deleteDoc(doc(db, 'printOrders', orderId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function archiveDuiRecordFirestore(
+  duiId: string,
+  archiveReason = 'No renovó vigencia anual'
+): Promise<{ archivedAt: string; archiveReason: string }> {
+  const path = `duiRecords/${duiId}`;
+  const archivedAt = toIsoDateString(new Date(), false);
+  const cleanReason = clamp(archiveReason, 160, 'No renovó vigencia anual');
+  try {
+    await updateDoc(doc(db, 'duiRecords', duiId), {
+      recordStatus: 'archivado',
+      archiveReason: cleanReason,
+      archivedAt,
+      isLost: false,
+      updatedAt: serverTimestamp(),
     });
+    return { archivedAt, archiveReason: cleanReason };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function restoreDuiRecordFirestore(duiId: string): Promise<void> {
+  const path = `duiRecords/${duiId}`;
+  try {
+    await updateDoc(doc(db, 'duiRecords', duiId), {
+      recordStatus: 'activo',
+      archiveReason: '',
+      archivedAt: '',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteDuiRecordFirestore(duiId: string): Promise<void> {
+  const path = `duiRecords/${duiId}`;
+  try {
+    await deleteDoc(doc(db, 'duiRecords', duiId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function markDuiDeceasedFirestore(input: {
+  duiId: string;
+  deceasedAt: string;
+  condolenceMessage: string;
+  photoUrl?: string;
+  markSentToday?: boolean;
+}): Promise<{ deceasedAt: string; condolenceMessage: string; condolenceSentAt?: string }> {
+  const path = `duiRecords/${input.duiId}`;
+  const todayIso = toIsoDateString(new Date(), false);
+  const deceasedAt = /^\d{4}-\d{2}-\d{2}$/.test(input.deceasedAt) ? input.deceasedAt : todayIso;
+  const condolenceMessage = clamp(input.condolenceMessage, 420);
+  const payload: Record<string, unknown> = {
+    recordStatus: 'fallecido',
+    isLost: false,
+    deceasedAt,
+    condolenceMessage,
+    updatedAt: serverTimestamp(),
+  };
+  if (input.photoUrl && !input.photoUrl.startsWith('data:') && input.photoUrl.length <= 500) {
+    payload.photoUrl = input.photoUrl;
+  }
+  if (input.markSentToday) {
+    payload.condolenceSentAt = todayIso;
+  }
+  try {
+    await updateDoc(doc(db, 'duiRecords', input.duiId), payload);
+    return {
+      deceasedAt,
+      condolenceMessage,
+      condolenceSentAt: input.markSentToday ? todayIso : undefined,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markCondolenceSentFirestore(duiId: string): Promise<string> {
+  const path = `duiRecords/${duiId}`;
+  const todayIso = toIsoDateString(new Date(), false);
+  try {
+    await updateDoc(doc(db, 'duiRecords', duiId), {
+      condolenceSentAt: todayIso,
+      updatedAt: serverTimestamp(),
+    });
+    return todayIso;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

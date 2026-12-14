@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCondolenceWhatsAppUrl,
+  buildDefaultCondolenceMessage,
   buildGoogleCalendarUrl,
   buildWhatsAppEmergencyUrl,
   calculateAgeLabel,
@@ -13,7 +15,14 @@ import {
   normalizeSalvadorPhone,
   SUPER_ADMIN_EMAIL,
 } from './petLogic';
-import { buildPublicProfileUrl, decodePetFromQrParam, encodePetToQrParam } from './qrCodec';
+import {
+  buildCondolenceCardUrl,
+  buildPublicProfileUrl,
+  decodeCondolenceCardParam,
+  decodePetFromQrParam,
+  encodeCondolenceCardParam,
+  encodePetToQrParam,
+} from './qrCodec';
 import { createDefaultMaxPet } from './storage';
 
 test('normalizes and formats Salvadoran WhatsApp phone numbers', () => {
@@ -126,4 +135,56 @@ test('default seed pet Max has Rabia al_dia, NexGard proximo, and annual DUI val
   assert.equal(max.duiFormat, 'digital');
   assert.equal(max.validityYears, 1);
   assert.equal(duiValidity.status, 'vigente');
+});
+
+test('encodes and decodes digital condolence card payload and builds WhatsApp condolence URL', () => {
+  const message = buildDefaultCondolenceMessage('Max', 'Carlos Méndez');
+  assert.ok(message.includes('Max'));
+  assert.ok(message.includes('Carlos Méndez'));
+
+  const payload = {
+    duiNumber: 'HC-SV-2026-4821',
+    petName: 'Max',
+    species: 'Perro' as const,
+    breed: 'Criollo Salvadoreño',
+    ownerName: 'Carlos Méndez',
+    birthDate: '2024-08-10',
+    deceasedAt: '2026-12-13',
+    message,
+    senderName: 'Familia HuellaCare El Salvador',
+    photoUrl: '/src/assets/images/max_criollo_dog_1797211965884.jpg',
+  };
+
+  const token = encodeCondolenceCardParam(payload);
+  const decoded = decodeCondolenceCardParam(token);
+  assert.ok(decoded !== null);
+  assert.equal(decoded.duiNumber, 'HC-SV-2026-4821');
+  assert.equal(decoded.petName, 'Max');
+  assert.equal(decoded.deceasedAt, '2026-12-13');
+  assert.equal(decoded.photoUrl, payload.photoUrl);
+
+  // Data URLs are intentionally stripped from URL token to keep WhatsApp links short
+  const dataUrlToken = encodeCondolenceCardParam({
+    ...payload,
+    photoUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+  });
+  const decodedNoData = decodeCondolenceCardParam(dataUrlToken);
+  assert.equal(decodedNoData?.photoUrl, undefined);
+
+  const cardUrl = buildCondolenceCardUrl(payload, 'https://huellacare.pages.dev', '/');
+  assert.ok(cardUrl.startsWith('https://huellacare.pages.dev/#/condolencias?d='));
+
+  const waUrl = buildCondolenceWhatsAppUrl({
+    ownerName: 'Carlos Méndez',
+    ownerWhatsapp: '+503 7845-1290',
+    petName: 'Max',
+    duiNumber: 'HC-SV-2026-4821',
+    condolenceMessage: message,
+    cardUrl,
+    senderName: 'Familia HuellaCare El Salvador',
+  });
+  assert.ok(waUrl.startsWith('https://wa.me/50378451290?text='));
+  const decodedText = decodeURIComponent(waUrl);
+  assert.ok(decodedText.includes('En memoria de Max'));
+  assert.ok(decodedText.includes(cardUrl));
 });

@@ -71,7 +71,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'email', 'clinicName', 'jvpmLicense',
           'department', 'municipality', 'phone', 'status',
-          'claimedFromId', 'createdAt', 'updatedAt'
+          'archiveReason', 'archivedAt', 'claimedFromId',
+          'createdAt', 'updatedAt'
         ])
         && data.uid is string && data.uid.size() <= 128
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
@@ -80,7 +81,9 @@ service cloud.firestore {
         && data.department is string && data.department.size() >= 2 && data.department.size() <= 40
         && data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 45
         && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 12
-        && data.status in ['pendiente', 'aprobada', 'suspendida']
+        && data.status in ['pendiente', 'aprobada', 'suspendida', 'archivada']
+        && (!('archiveReason' in data) || (data.archiveReason is string && data.archiveReason.size() <= 160))
+        && (!('archivedAt' in data) || data.archivedAt == '' || isIsoDate(data.archivedAt))
         && (!('claimedFromId' in data) || (data.claimedFromId is string && data.claimedFromId.size() <= 128))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -103,6 +106,8 @@ service cloud.firestore {
           'weightKg', 'allergies', 'medicalNotes', 'isLost', 'lostMessage',
           'duiFormat', 'issuedAt', 'expiresAt', 'validityYears',
           'issuedByClinicId', 'issuedByClinicName', 'healthRecordsCount',
+          'recordStatus', 'archiveReason', 'archivedAt',
+          'deceasedAt', 'condolenceMessage', 'condolenceSentAt', 'photoUrl',
           'createdAt', 'updatedAt'
         ])
         && isValidDuiNumber(data.duiNumber)
@@ -131,6 +136,13 @@ service cloud.firestore {
         && data.issuedByClinicId is string && data.issuedByClinicId.size() <= 128
         && data.issuedByClinicName is string && data.issuedByClinicName.size() <= 80
         && data.healthRecordsCount is number && data.healthRecordsCount >= 0 && data.healthRecordsCount <= 200
+        && (!('recordStatus' in data) || data.recordStatus in ['activo', 'archivado', 'fallecido'])
+        && (!('archiveReason' in data) || (data.archiveReason is string && data.archiveReason.size() <= 160))
+        && (!('archivedAt' in data) || data.archivedAt == '' || isIsoDate(data.archivedAt))
+        && (!('deceasedAt' in data) || data.deceasedAt == '' || isIsoDate(data.deceasedAt))
+        && (!('condolenceMessage' in data) || (data.condolenceMessage is string && data.condolenceMessage.size() <= 420))
+        && (!('condolenceSentAt' in data) || data.condolenceSentAt == '' || isIsoDate(data.condolenceSentAt))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -164,7 +176,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'duiId', 'duiNumber', 'petName', 'ownerUid', 'ownerName',
           'ownerWhatsapp', 'department', 'municipality', 'clinicId',
-          'deliveryType', 'status', 'notes', 'createdAt', 'updatedAt'
+          'deliveryType', 'status', 'archiveReason', 'notes', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.duiId)
         && isValidDuiNumber(data.duiNumber)
@@ -176,7 +188,8 @@ service cloud.firestore {
         && data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 45
         && data.clinicId is string && data.clinicId.size() <= 128
         && data.deliveryType in ['retiro_veterinaria', 'envio_domicilio']
-        && data.status in ['pendiente', 'en_impresion', 'entregado']
+        && data.status in ['pendiente', 'en_impresion', 'entregado', 'archivado']
+        && (!('archiveReason' in data) || (data.archiveReason is string && data.archiveReason.size() <= 160))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 160))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -300,7 +313,7 @@ service cloud.firestore {
               'breed', 'sex', 'sterilized', 'birthDate', 'colorMarkings',
               'department', 'municipality', 'weightKg', 'allergies',
               'medicalNotes', 'isLost', 'lostMessage', 'duiFormat',
-              'issuedAt', 'expiresAt', 'healthRecordsCount', 'updatedAt'
+              'issuedAt', 'expiresAt', 'healthRecordsCount', 'photoUrl', 'updatedAt'
             ])
           )
           || (
@@ -308,7 +321,10 @@ service cloud.firestore {
             && incoming().ownerUid == existing().ownerUid
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'weightKg', 'allergies', 'medicalNotes', 'duiFormat',
-              'issuedAt', 'expiresAt', 'healthRecordsCount', 'updatedAt'
+              'issuedAt', 'expiresAt', 'healthRecordsCount', 'isLost',
+              'recordStatus', 'archiveReason', 'archivedAt',
+              'deceasedAt', 'condolenceMessage', 'condolenceSentAt', 'photoUrl',
+              'updatedAt'
             ])
           )
         );
@@ -416,7 +432,9 @@ service cloud.firestore {
             existing().status != 'entregado'
             && isApprovedVet()
             && existing().clinicId == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'archiveReason', 'notes', 'updatedAt'
+            ])
           )
         );
 

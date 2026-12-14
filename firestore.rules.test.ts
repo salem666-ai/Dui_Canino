@@ -43,3 +43,11 @@ test('Anti-Update-Gap, Master Gate, Terminal State Locking, and Zero Blanket Lis
   assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/duiRecords\/\$\(duiId\)\)/);
   assert.match(rules, /affectedKeys\(\)\.hasOnly\(/);
 });
+
+test('Archiving statuses and memorial condolence fields are strictly validated with size limits', () => {
+  assert.match(rules, /'archivada'/);
+  assert.match(rules, /data\.recordStatus in \['activo', 'archivado', 'fallecido'\]/);
+  assert.match(rules, /data\.condolenceMessage\.size\(\) <= 420/);
+  assert.match(rules, /data\.photoUrl\.size\(\) <= 500/);
+  assert.match(rules, /'archivado'/);
+});

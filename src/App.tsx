@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
+import { CondolencePublicView } from './components/CondolencePublicView';
 import { DuiCardSection } from './components/DuiCard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HealthView } from './components/HealthView';
@@ -308,9 +309,9 @@ const OwnerShell: React.FC<OwnerShellProps> = ({
           />
         )}
 
-        {activeTab === 'veterinaria' && <VetAdminView />}
+        {activeTab === 'veterinaria' && <VetAdminView localPets={pets} />}
 
-        {activeTab === 'admin' && <SuperAdminView />}
+        {activeTab === 'admin' && <SuperAdminView localPets={pets} />}
       </main>
 
       {/* Fixed Bottom Navigation Bar (Mobile & Tablet < lg; 64px height) */}
@@ -386,6 +387,10 @@ export default function App() {
         <HashRouter>
           <Routes>
             <Route path="/p" element={<PublicProfileView localPets={pets} />} />
+            <Route
+              path="/condolencias"
+              element={<CondolencePublicView localPets={pets} />}
+            />
             <Route
               path="*"
               element={

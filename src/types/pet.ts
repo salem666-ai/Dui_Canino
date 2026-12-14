@@ -7,9 +7,10 @@ export type HealthStatus = 'al_dia' | 'proximo' | 'vencido';
 export type DuiFormat = 'digital' | 'impreso';
 export type DuiValidityStatus = 'vigente' | 'por_vencer' | 'vencido';
 
-export type ClinicStatus = 'pendiente' | 'aprobada' | 'suspendida';
-export type PrintOrderStatus = 'pendiente' | 'en_impresion' | 'entregado';
+export type ClinicStatus = 'pendiente' | 'aprobada' | 'suspendida' | 'archivada';
+export type PrintOrderStatus = 'pendiente' | 'en_impresion' | 'entregado' | 'archivado';
 export type DeliveryType = 'retiro_veterinaria' | 'envio_domicilio';
+export type DuiRecordStatus = 'activo' | 'archivado' | 'fallecido';
 
 export interface HealthRecord {
   id: string;
@@ -48,6 +49,12 @@ export interface PetProfile {
   validityYears: 1;
   issuedByClinicId?: string;
   issuedByClinicName?: string;
+  recordStatus?: DuiRecordStatus;
+  archiveReason?: string;
+  archivedAt?: string;
+  deceasedAt?: string;
+  condolenceMessage?: string;
+  condolenceSentAt?: string;
   healthRecords: HealthRecord[];
   isDemo?: boolean;
   createdAt: string;
@@ -75,6 +82,19 @@ export interface PublicPetData {
   expiresAt: string;
 }
 
+export interface CondolenceCardPayload {
+  duiNumber: string;
+  petName: string;
+  species: Species;
+  breed: string;
+  ownerName: string;
+  birthDate: string;
+  deceasedAt: string;
+  message: string;
+  senderName: string;
+  photoUrl?: string;
+}
+
 export interface ClinicRecord {
   id: string;
   uid: string;
@@ -85,6 +105,8 @@ export interface ClinicRecord {
   municipality: string;
   phone: string;
   status: ClinicStatus;
+  archiveReason?: string;
+  archivedAt?: string;
   claimedFromId?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -118,6 +140,13 @@ export interface FirestoreDuiRecord {
   issuedByClinicId: string;
   issuedByClinicName: string;
   healthRecordsCount: number;
+  recordStatus?: DuiRecordStatus;
+  archiveReason?: string;
+  archivedAt?: string;
+  deceasedAt?: string;
+  condolenceMessage?: string;
+  condolenceSentAt?: string;
+  photoUrl?: string;
 }
 
 export interface PrintOrderRecord {
@@ -133,5 +162,6 @@ export interface PrintOrderRecord {
   clinicId: string;
   deliveryType: DeliveryType;
   status: PrintOrderStatus;
+  archiveReason?: string;
   notes?: string;
 }
