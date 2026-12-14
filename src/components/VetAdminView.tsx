@@ -3,6 +3,8 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  ExternalLink,
+  Loader2,
   LogIn,
   Plus,
   Printer,
@@ -50,11 +52,14 @@ export const VetAdminView: React.FC = () => {
   const {
     user,
     authReady,
+    signingIn,
+    isEmbeddedIframe,
     isSuperAdmin,
     clinic,
     isApprovedVet,
     loadingClinic,
     authError,
+    authErrorCode,
     signInWithGoogle,
     refreshClinicProfile,
   } = useAuth();
@@ -319,18 +324,45 @@ export const VetAdminView: React.FC = () => {
           Inicia sesión con tu cuenta de Google institucional para emitir DUIs Digitales o Impresos con vigencia anual, renovar carnets y registrar vacunas certificadas.
         </p>
         {authError && (
-          <p role="alert" className="text-xs font-medium text-red-600">
-            {authError}
-          </p>
+          <div
+            role="alert"
+            className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-3 text-left text-xs font-medium text-red-700 space-y-1"
+          >
+            <p>{authError}</p>
+            {authErrorCode && (
+              <p className="font-mono text-[11px] text-red-600/90">
+                Código: {authErrorCode}
+              </p>
+            )}
+          </div>
         )}
-        <button
-          type="button"
-          onClick={signInWithGoogle}
-          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-6 text-sm font-semibold text-white hover:bg-[#172554] transition"
-        >
-          <LogIn className="h-4 w-4" />
-          <span>Ingresar con Google (Veterinaria)</span>
-        </button>
+        <div className="flex flex-col items-center gap-2.5">
+          <button
+            type="button"
+            disabled={signingIn}
+            onClick={() => void signInWithGoogle()}
+            className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-6 text-sm font-semibold text-white hover:bg-[#172554] transition disabled:opacity-60"
+          >
+            {signingIn ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <LogIn className="h-4 w-4" />
+            )}
+            <span>{signingIn ? 'Conectando con Google...' : 'Ingresar con Google (Veterinaria)'}</span>
+          </button>
+
+          {(isEmbeddedIframe || Boolean(authError)) && (
+            <a
+              href={typeof window !== 'undefined' ? window.location.href : '#/veterinaria'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0 text-[#1E3A8A]" />
+              <span>Abrir en pestaña nueva para iniciar sesión</span>
+            </a>
+          )}
+        </div>
       </div>
     );
   }
