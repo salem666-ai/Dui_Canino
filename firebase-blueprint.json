@@ -1,0 +1,378 @@
+{
+  "entities": {
+    "Clinic": {
+      "title": "Veterinary Clinic",
+      "description": "Registered or pending veterinary clinic in El Salvador authorized to issue and renew pet DUIs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the clinic administrator, or empty string when pre-authorized by Super Admin."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Verified Google account email for the clinic."
+        },
+        "clinicName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Official name of the veterinary clinic."
+        },
+        "jvpmLicense": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Salvadoran veterinary board license number (JVPM)."
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "municipality": {
+          "type": "string",
+          "maxLength": 45
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendiente", "aprobada", "suspendida"]
+        },
+        "claimedFromId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "clinicName",
+        "jvpmLicense",
+        "department",
+        "municipality",
+        "phone",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DuiRecord": {
+      "title": "Pet DUI Record",
+      "description": "Annual Salvadoran Pet DUI record supporting digital interactive or physical printed modalities.",
+      "type": "object",
+      "properties": {
+        "duiNumber": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 24,
+          "pattern": "^HC-SV-[0-9]{4}-[0-9]{4}$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerWhatsapp": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 12
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "species": {
+          "type": "string",
+          "enum": ["Perro", "Gato", "Otro"]
+        },
+        "breed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 45
+        },
+        "sex": {
+          "type": "string",
+          "enum": ["Macho", "Hembra"]
+        },
+        "sterilized": {
+          "type": "boolean"
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "colorMarkings": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "municipality": {
+          "type": "string",
+          "maxLength": 45
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "allergies": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "medicalNotes": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "isLost": {
+          "type": "boolean"
+        },
+        "lostMessage": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "duiFormat": {
+          "type": "string",
+          "enum": ["digital", "impreso"]
+        },
+        "issuedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "validityYears": {
+          "type": "number"
+        },
+        "issuedByClinicId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "issuedByClinicName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "healthRecordsCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "duiNumber",
+        "ownerUid",
+        "ownerName",
+        "ownerWhatsapp",
+        "name",
+        "species",
+        "breed",
+        "sex",
+        "sterilized",
+        "birthDate",
+        "colorMarkings",
+        "department",
+        "municipality",
+        "weightKg",
+        "allergies",
+        "medicalNotes",
+        "isLost",
+        "duiFormat",
+        "issuedAt",
+        "expiresAt",
+        "validityYears",
+        "issuedByClinicId",
+        "issuedByClinicName",
+        "healthRecordsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HealthLog": {
+      "title": "Clinical Health Log",
+      "description": "Vaccine or antipulgas record logged under a specific pet DUI document.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["vacuna", "antipulgas"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "appliedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["Mensual", "Trimestral", "Anual"]
+        },
+        "nextDueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "recordedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "recordedByClinicName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "category",
+        "name",
+        "appliedDate",
+        "frequency",
+        "nextDueDate",
+        "recordedByUid",
+        "createdAt"
+      ]
+    },
+    "PrintOrder": {
+      "title": "Printed DUI Order",
+      "description": "Physical printed PVC DUI card request for a pet DUI.",
+      "type": "object",
+      "properties": {
+        "duiId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "duiNumber": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^HC-SV-[0-9]{4}-[0-9]{4}$"
+        },
+        "petName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "ownerWhatsapp": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 12
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "municipality": {
+          "type": "string",
+          "maxLength": 45
+        },
+        "clinicId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "deliveryType": {
+          "type": "string",
+          "enum": ["retiro_veterinaria", "envio_domicilio"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendiente", "en_impresion", "entregado"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "duiId",
+        "duiNumber",
+        "petName",
+        "ownerUid",
+        "ownerName",
+        "ownerWhatsapp",
+        "department",
+        "municipality",
+        "clinicId",
+        "deliveryType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/clinics/{clinicId}": {
+      "schema": { "$ref": "#/entities/Clinic" },
+      "description": "Veterinary clinics and registration applications managed by Super Admin."
+    },
+    "/duiRecords/{duiId}": {
+      "schema": { "$ref": "#/entities/DuiRecord" },
+      "description": "Annual pet DUI records (Digital or Printed) with strict owner, clinic, and Super Admin RBAC."
+    },
+    "/duiRecords/{duiId}/healthLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HealthLog" },
+      "description": "Vaccination and antipulgas subcollection gated by parent DUI ownership or clinic authorization."
+    },
+    "/printOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/PrintOrder" },
+      "description": "Physical printed DUI PVC orders with terminal state protection."
+    }
+  }
+}

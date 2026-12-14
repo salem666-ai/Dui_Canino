@@ -1,0 +1,34 @@
+{
+  "id": "/",
+  "name": "HuellaCare — DUI Digital de Mascota",
+  "short_name": "HuellaCare",
+  "description": "DUI Digital de Mascota para El Salvador con código QR de emergencia, cartilla de vacunas y ficha pública compartible.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1E3A8A",
+  "lang": "es-SV",
+  "categories": ["lifestyle", "utilities"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

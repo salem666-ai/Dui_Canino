@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-brand: #1E3A8A;
+  --color-brand-dark: #172554;
+  --color-healthy: #10B981;
+  --color-reminder: #F59E0B;
+  --color-alert: #EF4444;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F8FAFC;
+    color: #0F172A;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* 3D DUI Card flip mechanics */
+.dui-scene {
+  perspective: 1400px;
+}
+
+.dui-card-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dui-card-3d.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.dui-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dui-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Subtle institutional micro-guilloche pattern for the official DUI card */
+.dui-pattern {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(30, 58, 138, 0.06) 0%, transparent 45%),
+    radial-gradient(circle at 88% 82%, rgba(16, 185, 129, 0.06) 0%, transparent 48%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(30, 58, 138, 0.018) 0px,
+      rgba(30, 58, 138, 0.018) 1px,
+      transparent 1px,
+      transparent 9px
+    );
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dui-card-3d {
+    transition: transform 150ms linear;
+  }
+}
+
+/* CR80 Physical DUI Card Direct Printing */
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    display: block !important;
+  }
+}
+

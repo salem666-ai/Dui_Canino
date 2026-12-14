@@ -1,0 +1,426 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'salem666@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isIsoDate(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidDuiNumber(val) {
+      return val is string
+        && val.size() >= 8
+        && val.size() <= 24
+        && val.matches('^HC-SV-[0-9]{4}-[0-9]{4}$');
+    }
+
+    function isApprovedVet() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/clinics/$(request.auth.uid))
+        && get(/databases/$(database)/documents/clinics/$(request.auth.uid)).data.status == 'aprobada';
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidClinic(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'clinicName', 'jvpmLicense',
+          'department', 'municipality', 'phone', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'clinicName', 'jvpmLicense',
+          'department', 'municipality', 'phone', 'status',
+          'claimedFromId', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.clinicName is string && data.clinicName.size() >= 2 && data.clinicName.size() <= 80
+        && data.jvpmLicense is string && data.jvpmLicense.size() <= 40
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 40
+        && data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 45
+        && data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 12
+        && data.status in ['pendiente', 'aprobada', 'suspendida']
+        && (!('claimedFromId' in data) || (data.claimedFromId is string && data.claimedFromId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDuiRecord(data) {
+      return data.keys().hasAll([
+          'duiNumber', 'ownerUid', 'ownerName', 'ownerWhatsapp',
+          'name', 'species', 'breed', 'sex', 'sterilized',
+          'birthDate', 'colorMarkings', 'department', 'municipality',
+          'weightKg', 'allergies', 'medicalNotes', 'isLost',
+          'duiFormat', 'issuedAt', 'expiresAt', 'validityYears',
+          'issuedByClinicId', 'issuedByClinicName', 'healthRecordsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'duiNumber', 'ownerUid', 'ownerName', 'ownerEmail', 'ownerWhatsapp',
+          'name', 'species', 'breed', 'sex', 'sterilized',
+          'birthDate', 'colorMarkings', 'department', 'municipality',
+          'weightKg', 'allergies', 'medicalNotes', 'isLost', 'lostMessage',
+          'duiFormat', 'issuedAt', 'expiresAt', 'validityYears',
+          'issuedByClinicId', 'issuedByClinicName', 'healthRecordsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidDuiNumber(data.duiNumber)
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 60
+        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 120))
+        && data.ownerWhatsapp is string && data.ownerWhatsapp.size() >= 8 && data.ownerWhatsapp.size() <= 12
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.species in ['Perro', 'Gato', 'Otro']
+        && data.breed is string && data.breed.size() >= 1 && data.breed.size() <= 45
+        && data.sex in ['Macho', 'Hembra']
+        && data.sterilized is bool
+        && isIsoDate(data.birthDate)
+        && data.colorMarkings is string && data.colorMarkings.size() <= 100
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 40
+        && data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 45
+        && data.weightKg is number && data.weightKg >= 0.1 && data.weightKg <= 150
+        && data.allergies is string && data.allergies.size() <= 160
+        && data.medicalNotes is string && data.medicalNotes.size() <= 160
+        && data.isLost is bool
+        && (!('lostMessage' in data) || (data.lostMessage is string && data.lostMessage.size() <= 140))
+        && data.duiFormat in ['digital', 'impreso']
+        && isIsoDate(data.issuedAt)
+        && isIsoDate(data.expiresAt)
+        && data.validityYears == 1
+        && data.issuedByClinicId is string && data.issuedByClinicId.size() <= 128
+        && data.issuedByClinicName is string && data.issuedByClinicName.size() <= 80
+        && data.healthRecordsCount is number && data.healthRecordsCount >= 0 && data.healthRecordsCount <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthLog(data) {
+      return data.keys().hasAll([
+          'category', 'name', 'appliedDate', 'frequency',
+          'nextDueDate', 'recordedByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'category', 'name', 'appliedDate', 'frequency',
+          'nextDueDate', 'notes', 'recordedByUid', 'recordedByClinicName', 'createdAt'
+        ])
+        && data.category in ['vacuna', 'antipulgas']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && isIsoDate(data.appliedDate)
+        && data.frequency in ['Mensual', 'Trimestral', 'Anual']
+        && isIsoDate(data.nextDueDate)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 140))
+        && data.recordedByUid is string && data.recordedByUid == request.auth.uid
+        && (!('recordedByClinicName' in data) || (data.recordedByClinicName is string && data.recordedByClinicName.size() <= 80))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPrintOrder(data) {
+      return data.keys().hasAll([
+          'duiId', 'duiNumber', 'petName', 'ownerUid', 'ownerName',
+          'ownerWhatsapp', 'department', 'municipality', 'clinicId',
+          'deliveryType', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'duiId', 'duiNumber', 'petName', 'ownerUid', 'ownerName',
+          'ownerWhatsapp', 'department', 'municipality', 'clinicId',
+          'deliveryType', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.duiId)
+        && isValidDuiNumber(data.duiNumber)
+        && data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 40
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 60
+        && data.ownerWhatsapp is string && data.ownerWhatsapp.size() >= 8 && data.ownerWhatsapp.size() <= 12
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 40
+        && data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 45
+        && data.clinicId is string && data.clinicId.size() <= 128
+        && data.deliveryType in ['retiro_veterinaria', 'envio_domicilio']
+        && data.status in ['pendiente', 'en_impresion', 'entregado']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function canClaimApprovedInvite(data) {
+      return 'claimedFromId' in data
+        && isValidId(data.claimedFromId)
+        && exists(/databases/$(database)/documents/clinics/$(data.claimedFromId))
+        && get(/databases/$(database)/documents/clinics/$(data.claimedFromId)).data.status == 'aprobada'
+        && get(/databases/$(database)/documents/clinics/$(data.claimedFromId)).data.email == request.auth.token.email;
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /clinics/{clinicId}
+    // ---------------------------------------------------------
+    match /clinics/{clinicId} {
+      allow get: if isVerifiedUser()
+        && isValidId(clinicId)
+        && (
+          isSuperAdmin()
+          || clinicId == request.auth.uid
+          || existing().email == request.auth.token.email
+        );
+
+      allow list: if isVerifiedUser()
+        && (
+          isSuperAdmin()
+          || existing().email == request.auth.token.email
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(clinicId)
+        && isValidClinic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            clinicId == request.auth.uid
+            && incoming().uid == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && (
+              incoming().status == 'pendiente'
+              || (incoming().status == 'aprobada' && canClaimApprovedInvite(incoming()))
+            )
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(clinicId)
+        && isValidClinic(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            clinicId == request.auth.uid
+            && incoming().uid == existing().uid
+            && incoming().email == existing().email
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'clinicName', 'jvpmLicense', 'department', 'municipality', 'phone', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSuperAdmin() && isValidId(clinicId);
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /duiRecords/{duiId}
+    // ---------------------------------------------------------
+    match /duiRecords/{duiId} {
+      allow get: if isVerifiedUser()
+        && isValidId(duiId)
+        && (
+          isSuperAdmin()
+          || existing().ownerUid == request.auth.uid
+          || isApprovedVet()
+        );
+
+      allow list: if isVerifiedUser()
+        && (
+          isSuperAdmin()
+          || existing().ownerUid == request.auth.uid
+          || (isApprovedVet() && existing().issuedByClinicId == request.auth.uid)
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(duiId)
+        && isValidDuiRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            incoming().ownerUid == request.auth.uid
+            && incoming().issuedByClinicId == ''
+          )
+          || (
+            isApprovedVet()
+            && incoming().issuedByClinicId == request.auth.uid
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(duiId)
+        && isValidDuiRecord(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().duiNumber == existing().duiNumber
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().issuedByClinicId == existing().issuedByClinicId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerName', 'ownerEmail', 'ownerWhatsapp', 'name', 'species',
+              'breed', 'sex', 'sterilized', 'birthDate', 'colorMarkings',
+              'department', 'municipality', 'weightKg', 'allergies',
+              'medicalNotes', 'isLost', 'lostMessage', 'duiFormat',
+              'issuedAt', 'expiresAt', 'healthRecordsCount', 'updatedAt'
+            ])
+          )
+          || (
+            isApprovedVet()
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'weightKg', 'allergies', 'medicalNotes', 'duiFormat',
+              'issuedAt', 'expiresAt', 'healthRecordsCount', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(duiId)
+        && (
+          isSuperAdmin()
+          || existing().ownerUid == request.auth.uid
+        );
+
+      // Subcollection: /duiRecords/{duiId}/healthLogs/{logId} (Master Gate)
+      match /healthLogs/{logId} {
+        allow get: if isVerifiedUser()
+          && isValidId(duiId)
+          && isValidId(logId)
+          && exists(/databases/$(database)/documents/duiRecords/$(duiId))
+          && (
+            isSuperAdmin()
+            || get(/databases/$(database)/documents/duiRecords/$(duiId)).data.ownerUid == request.auth.uid
+            || isApprovedVet()
+          );
+
+        allow list: if isVerifiedUser()
+          && isValidId(duiId)
+          && exists(/databases/$(database)/documents/duiRecords/$(duiId))
+          && (
+            isSuperAdmin()
+            || get(/databases/$(database)/documents/duiRecords/$(duiId)).data.ownerUid == request.auth.uid
+            || isApprovedVet()
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(duiId)
+          && isValidId(logId)
+          && isValidHealthLog(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/duiRecords/$(duiId))
+          && (
+            isSuperAdmin()
+            || get(/databases/$(database)/documents/duiRecords/$(duiId)).data.ownerUid == request.auth.uid
+            || isApprovedVet()
+          );
+
+        allow update: if isSuperAdmin()
+          && isValidId(duiId)
+          && isValidId(logId)
+          && isValidHealthLog(incoming())
+          && incoming().createdAt == existing().createdAt;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(duiId)
+          && isValidId(logId)
+          && exists(/databases/$(database)/documents/duiRecords/$(duiId))
+          && (
+            isSuperAdmin()
+            || get(/databases/$(database)/documents/duiRecords/$(duiId)).data.ownerUid == request.auth.uid
+          );
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /printOrders/{orderId}
+    // ---------------------------------------------------------
+    match /printOrders/{orderId} {
+      allow get: if isVerifiedUser()
+        && isValidId(orderId)
+        && (
+          isSuperAdmin()
+          || existing().ownerUid == request.auth.uid
+          || (isApprovedVet() && existing().clinicId == request.auth.uid)
+        );
+
+      allow list: if isVerifiedUser()
+        && (
+          isSuperAdmin()
+          || existing().ownerUid == request.auth.uid
+          || (isApprovedVet() && existing().clinicId == request.auth.uid)
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidPrintOrder(incoming())
+        && incoming().status == 'pendiente'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/duiRecords/$(incoming().duiId))
+        && (
+          isSuperAdmin()
+          || incoming().ownerUid == request.auth.uid
+          || (isApprovedVet() && incoming().clinicId == request.auth.uid)
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidPrintOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().duiId == existing().duiId
+        && incoming().duiNumber == existing().duiNumber
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || (
+            existing().status != 'entregado'
+            && isApprovedVet()
+            && existing().clinicId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSuperAdmin() && isValidId(orderId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "HuellaCare — DUI Digital de Mascota",
+  "description": "PWA mobile-first para dueños de mascotas en El Salvador: genera el DUI Digital de tu mascota con código QR de emergencia, control de vacunas y ficha pública compartible.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
